@@ -1,4 +1,4 @@
-import { PRIORITY_LABELS, STATUS_LABELS } from '../utils/bugOptions.js';
+import { PRIORITY_LABELS, STATUS_LABELS } from '../utils/labels.js';
 
 export function StatusBadge({ status }) {
   return <span className={`badge badge--${status}`}>{STATUS_LABELS[status]}</span>;

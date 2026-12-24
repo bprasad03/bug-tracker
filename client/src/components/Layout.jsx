@@ -1,6 +1,11 @@
 import { Link, NavLink, Outlet } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
+import { canReportBugs, isAdmin } from '../utils/permissions.js';
+import { UserMenu } from './UserMenu.jsx';
 
 export function Layout() {
+  const { user } = useAuth();
+
   return (
     <>
       <header className="site-header">
@@ -16,10 +21,14 @@ export function Layout() {
             <NavLink to="/bugs" end>
               Bugs
             </NavLink>
+            {isAdmin(user) && <NavLink to="/users">Users</NavLink>}
           </nav>
-          <Link to="/bugs/new" className="button button--primary">
-            Report bug
-          </Link>
+          {canReportBugs(user) && (
+            <Link to="/bugs/new" className="button button--primary">
+              Report bug
+            </Link>
+          )}
+          <UserMenu />
         </div>
       </header>
       <main className="container">

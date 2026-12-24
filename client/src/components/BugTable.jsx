@@ -27,7 +27,7 @@ export function BugTable({ bugs }) {
               <td>
                 <PriorityBadge priority={bug.priority} />
               </td>
-              <td>{bug.assignee || <span className="muted">Unassigned</span>}</td>
+              <td>{bug.assignee?.name ?? <span className="muted">Unassigned</span>}</td>
               <td className="muted">{formatDate(bug.createdAt)}</td>
             </tr>
           ))}

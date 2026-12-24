@@ -1,6 +1,6 @@
 # Bug Tracker
 
-Small teams lose track of bugs in chats and spreadsheets. This app keeps them in one place: report bugs, set their status and priority, assign them, and discuss them in comments.
+Small teams lose track of bugs in chats and spreadsheets. This app keeps them in one place: report bugs, set their status and priority, assign them, and discuss them in comments. People log in, and their role decides what they can see and do.
 
 Built with MongoDB, Express, React (Vite) and Node.js.
 
@@ -25,14 +25,23 @@ npm install
 | Variable | Purpose | Example |
 | --- | --- | --- |
 | `PORT` | Port of the API | `5000` |
-| `MONGO_URI` | MongoDB connection string | `mongodb://127.0.0.1:27017/bug-tracker` |
+| `MONGO_URI` | MongoDB connection string | `mongodb://127.0.0.1:27017/bugtrack` |
 | `CLIENT_ORIGIN` | Browser origin allowed by CORS | `http://localhost:5173` |
+| `JWT_SECRET` | Signs login tokens, at least 32 characters | See below |
+| `SEED_PASSWORD` | Password for the demo accounts, only used by the seed | Your choice, 8 characters or more |
+| `NODE_ENV` | Set to `production` when deployed, so the login cookie needs HTTPS | |
+
+Generate a value for `JWT_SECRET`, and never commit it:
+
+```sh
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
 
 If you change `PORT`, change the proxy target in `client/vite.config.js` too.
 
 ## Run
 
-Optionally, add 12 sample bugs. This never deletes data, and it skips samples that already exist:
+Optionally, add 5 demo accounts and 12 sample bugs. This never deletes data, and it skips samples that already exist. Do not run it on a public server, because the demo accounts include an admin:
 
 ```sh
 cd server
@@ -53,6 +62,33 @@ npm run dev
 
 Then open http://localhost:5173.
 
+## Accounts and roles
+
+Anyone can register, and every new account starts as a reporter. To create the first admin, register in the app and then run:
+
+```sh
+cd server
+npm run make-admin -- you@example.com
+```
+
+Admins change other people's roles on the Users page. After seeding, you can also log in as `admin@example.com`, `daniel@example.com` (developer) or `priya@example.com` (reporter) with your `SEED_PASSWORD`.
+
+| | Admin | Developer | Reporter |
+| --- | --- | --- | --- |
+| See bugs | All | Assigned to or reported by them | Assigned to or reported by them |
+| Report bugs | Yes | No | Yes |
+| Change status | Yes | On bugs assigned to them | No |
+| Edit, assign and delete bugs | Yes | No | No |
+| Comment | Yes | On bugs they can see | On bugs they can see |
+| Delete comments | All | Their own | Their own |
+| Manage users | Yes | No | No |
+
+The API enforces these rules. The client only hides what a user cannot do.
+
+### Bugs from before accounts existed
+
+Older versions stored typed names for reporters, assignees and comment authors. Those bugs are not deleted, but only admins can see them, they show "Unknown user", and they may not be editable. Use a new database name in `MONGO_URI` to start clean.
+
 ## Test and build
 
 ```sh
@@ -72,6 +108,12 @@ npm run build
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/health` | API and database state |
+| POST | `/api/auth/register` | Create an account and log in: `{ "name", "email", "password" }` |
+| POST | `/api/auth/login` | Log in: `{ "email", "password" }` |
+| POST | `/api/auth/logout` | Log out |
+| GET | `/api/auth/me` | The logged-in user |
+| GET | `/api/users` | List users (admin) |
+| PATCH | `/api/users/:id` | Change `role` or `isActive` (admin) |
 | GET | `/api/stats` | Total, counts by status and priority, 5 newest bugs |
 | GET | `/api/bugs` | List bugs (see below) |
 | POST | `/api/bugs` | Create a bug |
@@ -79,8 +121,12 @@ npm run build
 | PUT | `/api/bugs/:id` | Update a bug; fields left out keep their value |
 | DELETE | `/api/bugs/:id` | Delete a bug |
 | PATCH | `/api/bugs/:id/status` | Change the status: `{ "status": "resolved" }` |
-| POST | `/api/bugs/:id/comments` | Add a comment: `{ "author": "…", "text": "…" }` |
+| POST | `/api/bugs/:id/comments` | Add a comment: `{ "text": "…" }` |
 | DELETE | `/api/bugs/:id/comments/:commentId` | Delete a comment |
+
+Everything except `/api/health` and `/api/auth` needs a login. Lists and counts only include bugs the user may see.
+
+Logging in sets an HttpOnly cookie that lasts 24 hours, so page scripts can never read the token.
 
 Query parameters of `GET /api/bugs`:
 
@@ -101,23 +147,26 @@ Errors always look like this, with `errors` empty when no single field is at fau
 { "message": "Some fields are invalid", "errors": { "title": "Title is required" } }
 ```
 
-Status codes: 400 for invalid data or a bad ID, 404 when something is not found, 413 for a request body over 100 KB, and 500 for server errors.
+Status codes: 400 for invalid data or a bad ID, 401 when not logged in, 403 when not allowed, 404 when something is not found or not visible to the user, 409 for an email that is already used, 413 for a request body over 100 KB, 429 after too many login attempts, and 500 for server errors.
 
 ## Project structure
 
 ```
 server/src/
   config/       Environment and database connection
-  models/       Bug schema
+  models/       Bug and user schemas
   controllers/  Request handlers
   routes/       URL to controller mapping
-  middleware/   ID validation and error handling
-  utils/        Query parsing and shared helpers
+  middleware/   Login, roles, validation and error handling
+  validators/   Zod schemas for accounts
+  utils/        Permissions, sessions, query parsing
+  scripts/      make-admin
   seed/         Sample data
   app.js        Express app, imported by the tests
   server.js     Connects to MongoDB and starts the app
 client/src/
   api/          All API calls
+  context/      The logged-in user
   hooks/        Loading and submitting data
   components/   Reusable UI
   pages/        One component per route
@@ -126,7 +175,11 @@ client/src/
 
 ## Known limitations
 
-- There is no login. Anyone who can reach the API can change or delete everything, and reporter and author names are not verified. Run it on a trusted network only.
+- Email addresses are not verified, and there is no password reset or password change.
+- Logging out clears the cookie, but a copied token stays valid for up to 24 hours unless an admin deactivates the account.
+- Login attempts are counted in memory, per server and IP address. Behind a hosting proxy, set Express's `trust proxy`, or all visitors share one limit.
+- The login cookie is only sent within one site, so the client and the API must share a domain when deployed.
+- There are no projects or teams yet.
 - If two people edit the same bug at once, the last save wins.
 - Search scans every bug, which is fine for thousands of bugs but not for millions.
 - Comments cannot be edited. They are stored inside the bug, which MongoDB limits to 16 MB.

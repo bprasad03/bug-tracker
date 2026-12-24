@@ -12,6 +12,12 @@ export const PRIORITY_LABELS = {
   critical: 'Critical',
 };
 
+export const ROLE_LABELS = {
+  admin: 'Admin',
+  developer: 'Developer',
+  reporter: 'Reporter',
+};
+
 export const SORT_LABELS = {
   newest: 'Newest first',
   oldest: 'Oldest first',

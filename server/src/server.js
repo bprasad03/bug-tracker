@@ -2,12 +2,13 @@
 import 'dotenv/config';
 import { app } from './app.js';
 import { connectDatabase } from './config/db.js';
-import { env } from './config/env.js';
+import { assertJwtSecret, env } from './config/env.js';
 
 try {
+  assertJwtSecret();
   await connectDatabase(env.mongoUri);
 } catch (error) {
-  console.error(`Could not connect to MongoDB: ${error.message}`);
+  console.error(`Could not start the server: ${error.message}`);
   process.exit(1);
 }
 

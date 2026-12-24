@@ -1,11 +1,14 @@
 import mongoose from 'mongoose';
+import { User } from './User.js';
 
 export const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
 export const PRIORITIES = ['low', 'medium', 'high', 'critical'];
 const FINISHED_STATUSES = ['resolved', 'closed'];
 
+const userReference = { type: mongoose.Schema.Types.ObjectId, ref: 'User' };
+
 const commentSchema = new mongoose.Schema({
-  author: { type: String, trim: true, required: [true, 'Author is required'] },
+  author: { ...userReference, required: true },
   text: {
     type: String,
     trim: true,
@@ -43,8 +46,16 @@ const bugSchema = new mongoose.Schema(
       enum: { values: PRIORITIES, message: `Priority must be one of: ${PRIORITIES.join(', ')}` },
       default: 'medium',
     },
-    reporter: { type: String, trim: true, required: [true, 'Reporter is required'] },
-    assignee: { type: String, trim: true, default: '' },
+    reporter: { ...userReference, required: true },
+    assignee: {
+      ...userReference,
+      default: null,
+      validate: {
+        // Runs only when the assignee changes, so later role changes do not block other edits.
+        validator: async (id) => id === null || User.canBeAssigned(id),
+        message: 'Assignee must be an active developer or admin',
+      },
+    },
     resolvedAt: { type: Date, default: null },
     comments: [commentSchema],
   },

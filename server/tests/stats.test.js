@@ -2,7 +2,8 @@ import { expect, test } from '@jest/globals';
 import request from 'supertest';
 import { app } from '../src/app.js';
 import { Bug } from '../src/models/Bug.js';
-import { useTestDatabase, validBug } from './testDatabase.js';
+import { useTestDatabase } from './testDatabase.js';
+import { bugBy, loginAs } from './testUsers.js';
 
 useTestDatabase();
 
@@ -14,24 +15,27 @@ test('reports health and database state', async () => {
 });
 
 test('returns 404 in the shared error format for an unknown route', async () => {
-  const response = await request(app).get('/api/unknown');
+  const { api } = await loginAs('reporter');
+  const response = await api.get('/api/unknown');
 
   expect(response.status).toBe(404);
   expect(response.body).toEqual({ message: 'Route not found', errors: {} });
 });
 
 test('returns totals, counts and the five newest bugs', async () => {
+  const { user, api } = await loginAs('admin');
   await Bug.create(
-    [1, 2, 3, 4, 5, 6].map((day) => ({
-      ...validBug,
-      title: `Bug ${day}`,
-      status: day === 1 ? 'closed' : 'open',
-      priority: day <= 2 ? 'high' : 'low',
-      createdAt: new Date(2026, 0, day),
-    })),
+    [1, 2, 3, 4, 5, 6].map((day) =>
+      bugBy(user, {
+        title: `Bug ${day}`,
+        status: day === 1 ? 'closed' : 'open',
+        priority: day <= 2 ? 'high' : 'low',
+        createdAt: new Date(2026, 0, day),
+      }),
+    ),
   );
 
-  const { body } = await request(app).get('/api/stats');
+  const { body } = await api.get('/api/stats');
 
   expect(body.total).toBe(6);
   expect(body.byStatus).toEqual({ open: 5, in_progress: 0, resolved: 0, closed: 1 });

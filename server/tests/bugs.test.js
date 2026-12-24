@@ -1,18 +1,29 @@
-import { describe, expect, jest, test } from '@jest/globals';
-import request from 'supertest';
-import { app } from '../src/app.js';
+import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { Bug } from '../src/models/Bug.js';
-import { unknownId, useTestDatabase, validBug } from './testDatabase.js';
+import { unknownId, useTestDatabase } from './testDatabase.js';
+import { bugBy, loginAs } from './testUsers.js';
 
 useTestDatabase();
 
+const report = {
+  title: 'Login button is broken',
+  description: 'Nothing happens when the button is clicked.',
+};
+
+let admin;
+let api;
+
+beforeEach(async () => {
+  ({ user: admin, api } = await loginAs('admin'));
+});
+
 describe('POST /api/bugs', () => {
   test('creates a bug with default values', async () => {
-    const response = await request(app).post('/api/bugs').send(validBug);
+    const response = await api.post('/api/bugs').send(report);
 
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject({
-      ...validBug,
+      ...report,
       status: 'open',
       priority: 'medium',
       resolvedAt: null,
@@ -22,8 +33,8 @@ describe('POST /api/bugs', () => {
   });
 
   test('rejects a missing title', async () => {
-    const { title, ...bugWithoutTitle } = validBug;
-    const response = await request(app).post('/api/bugs').send(bugWithoutTitle);
+    const { title, ...bugWithoutTitle } = report;
+    const response = await api.post('/api/bugs').send(bugWithoutTitle);
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({
@@ -33,23 +44,23 @@ describe('POST /api/bugs', () => {
   });
 
   test('reports every invalid field', async () => {
-    const response = await request(app)
+    const response = await api
       .post('/api/bugs')
-      .send({ title: 'ab', description: '  ', reporter: { a: 1 }, status: 'done', priority: null });
+      .send({ title: 'ab', description: '  ', assignee: { a: 1 }, status: 'done', priority: null });
 
     expect(response.status).toBe(400);
     expect(Object.keys(response.body.errors).sort()).toEqual([
+      'assignee',
       'description',
       'priority',
-      'reporter',
       'status',
       'title',
     ]);
   });
 
   test('rejects a missing body and malformed JSON', async () => {
-    const empty = await request(app).post('/api/bugs');
-    const malformed = await request(app)
+    const empty = await api.post('/api/bugs');
+    const malformed = await api
       .post('/api/bugs')
       .set('Content-Type', 'application/json')
       .send('{"title":');
@@ -60,23 +71,23 @@ describe('POST /api/bugs', () => {
   });
 
   test('ignores fields that clients may not set', async () => {
-    const response = await request(app)
+    const response = await api
       .post('/api/bugs')
-      .send({ ...validBug, resolvedAt: '2020-01-01', comments: [{ author: 'A', text: 'B' }] });
+      .send({ ...report, resolvedAt: '2020-01-01', comments: [{ text: 'B' }] });
 
     expect(response.body).toMatchObject({ resolvedAt: null, comments: [] });
   });
 });
 
 describe('GET /api/bugs', () => {
-  const list = (query) => request(app).get('/api/bugs').query(query);
+  const list = (query) => api.get('/api/bugs').query(query);
   const titles = (response) => response.body.bugs.map((bug) => bug.title);
 
   test('filters by status and priority', async () => {
     await Bug.create([
-      { ...validBug, title: 'Open high', priority: 'high' },
-      { ...validBug, title: 'Open low', priority: 'low' },
-      { ...validBug, title: 'Closed high', priority: 'high', status: 'closed' },
+      bugBy(admin, { title: 'Open high', priority: 'high' }),
+      bugBy(admin, { title: 'Open low', priority: 'low' }),
+      bugBy(admin, { title: 'Closed high', priority: 'high', status: 'closed' }),
     ]);
 
     const response = await list({ status: 'open', priority: 'high' });
@@ -88,8 +99,8 @@ describe('GET /api/bugs', () => {
 
   test('treats special characters in a search as plain text', async () => {
     await Bug.create([
-      { ...validBug, title: 'Total (USD) is wrong' },
-      { ...validBug, title: 'Something else' },
+      bugBy(admin, { title: 'Total (USD) is wrong' }),
+      bugBy(admin, { title: 'Something else' }),
     ]);
 
     expect(titles(await list({ q: '(usd)' }))).toEqual(['Total (USD) is wrong']);
@@ -98,13 +109,13 @@ describe('GET /api/bugs', () => {
 
   test('sorts by priority, most urgent first', async () => {
     const priorities = ['medium', 'critical', 'low', 'high'];
-    await Bug.create(priorities.map((priority) => ({ ...validBug, title: priority, priority })));
+    await Bug.create(priorities.map((priority) => bugBy(admin, { title: priority, priority })));
 
     expect(titles(await list({ sort: 'priority' }))).toEqual(['critical', 'high', 'medium', 'low']);
   });
 
   test('returns one page at a time', async () => {
-    await Bug.create([1, 2, 3].map((number) => ({ ...validBug, title: `Bug ${number}` })));
+    await Bug.create([1, 2, 3].map((number) => bugBy(admin, { title: `Bug ${number}` })));
 
     const response = await list({ page: 2, limit: 2 });
 
@@ -120,7 +131,7 @@ describe('GET /api/bugs', () => {
     ['q', 'q=%00'],
     ['q', 'q=a&q=b'],
   ])('rejects an invalid %s (%s)', async (field, query) => {
-    const response = await request(app).get(`/api/bugs?${query}`);
+    const response = await api.get(`/api/bugs?${query}`);
 
     expect(response.status).toBe(400);
     expect(response.body.errors).toHaveProperty(field);
@@ -129,25 +140,25 @@ describe('GET /api/bugs', () => {
 
 describe('/api/bugs/:id', () => {
   test('returns 400 for an invalid ID', async () => {
-    const response = await request(app).get('/api/bugs/not-an-id');
+    const response = await api.get('/api/bugs/not-an-id');
 
     expect(response.status).toBe(400);
     expect(response.body.errors).toHaveProperty('id');
   });
 
   test('returns 404 when the bug does not exist', async () => {
-    const response = await request(app).get(`/api/bugs/${unknownId}`);
+    const response = await api.get(`/api/bugs/${unknownId}`);
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ message: 'Bug not found', errors: {} });
   });
 
   test('returns 500 without leaking details when the database fails', async () => {
-    const findById = jest.spyOn(Bug, 'findById').mockRejectedValue(new Error('secret detail'));
+    const findOne = jest.spyOn(Bug, 'findOne').mockRejectedValue(new Error('secret detail'));
     const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
 
-    const response = await request(app).get(`/api/bugs/${unknownId}`);
-    findById.mockRestore();
+    const response = await api.get(`/api/bugs/${unknownId}`);
+    findOne.mockRestore();
     consoleError.mockRestore();
 
     expect(response.status).toBe(500);
@@ -155,30 +166,30 @@ describe('/api/bugs/:id', () => {
   });
 
   test('updates a bug and validates the changes', async () => {
-    const bug = await Bug.create(validBug);
-    const update = (body) => request(app).put(`/api/bugs/${bug.id}`).send(body);
+    const bug = await Bug.create(bugBy(admin));
+    const update = (body) => api.put(`/api/bugs/${bug.id}`).send(body);
 
-    const updated = await update({ ...validBug, title: 'New title', assignee: 'Ben' });
-    const rejected = await update({ ...validBug, title: '' });
+    const updated = await update({ ...report, title: 'New title', assignee: admin.id });
+    const rejected = await update({ ...report, title: '' });
 
     expect(updated.status).toBe(200);
-    expect(updated.body).toMatchObject({ title: 'New title', assignee: 'Ben' });
+    expect(updated.body).toMatchObject({ title: 'New title', assignee: { _id: admin.id } });
     expect(rejected.status).toBe(400);
     expect(rejected.body.errors).toHaveProperty('title');
   });
 
   test('deletes a bug', async () => {
-    const bug = await Bug.create(validBug);
+    const bug = await Bug.create(bugBy(admin));
 
-    expect((await request(app).delete(`/api/bugs/${bug.id}`)).status).toBe(204);
-    expect((await request(app).get(`/api/bugs/${bug.id}`)).status).toBe(404);
+    expect((await api.delete(`/api/bugs/${bug.id}`)).status).toBe(204);
+    expect((await api.get(`/api/bugs/${bug.id}`)).status).toBe(404);
   });
 });
 
 describe('PATCH /api/bugs/:id/status', () => {
   test('sets, keeps and clears resolvedAt', async () => {
-    const bug = await Bug.create(validBug);
-    const setStatus = (status) => request(app).patch(`/api/bugs/${bug.id}/status`).send({ status });
+    const bug = await Bug.create(bugBy(admin));
+    const setStatus = (status) => api.patch(`/api/bugs/${bug.id}/status`).send({ status });
 
     const resolved = await setStatus('resolved');
     const closed = await setStatus('closed');
@@ -192,8 +203,8 @@ describe('PATCH /api/bugs/:id/status', () => {
   });
 
   test.each([[{}], [{ status: 'done' }]])('rejects %j', async (body) => {
-    const bug = await Bug.create(validBug);
-    const response = await request(app).patch(`/api/bugs/${bug.id}/status`).send(body);
+    const bug = await Bug.create(bugBy(admin));
+    const response = await api.patch(`/api/bugs/${bug.id}/status`).send(body);
 
     expect(response.status).toBe(400);
     expect(response.body.errors).toHaveProperty('status');

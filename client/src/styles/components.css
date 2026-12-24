@@ -44,6 +44,23 @@
   border-color: var(--accent);
 }
 
+.user-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.user-menu p {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.user-menu .muted {
+  display: block;
+  font-weight: 400;
+}
+
 .card {
   display: grid;
   align-content: start;

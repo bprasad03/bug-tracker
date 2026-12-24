@@ -1,4 +1,4 @@
-import { PRIORITY_LABELS, SORT_LABELS, STATUS_LABELS } from '../utils/bugOptions.js';
+import { PRIORITY_LABELS, SORT_LABELS, STATUS_LABELS } from '../utils/labels.js';
 import { FormField } from './FormField.jsx';
 import { SelectField } from './SelectField.jsx';
 

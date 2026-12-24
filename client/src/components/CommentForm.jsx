@@ -6,7 +6,6 @@ import { ActionError } from './Feedback.jsx';
 import { FormField } from './FormField.jsx';
 
 export function CommentForm({ bugId, onChange }) {
-  const [author, setAuthor] = useState('');
   const [text, setText] = useState('');
   const { isSubmitting, error, submit } = useSubmit();
   const formRef = useFocusFirstError(error);
@@ -14,20 +13,13 @@ export function CommentForm({ bugId, onChange }) {
   function handleSubmit(event) {
     event.preventDefault();
     submit(async () => {
-      onChange(await addComment(bugId, { author, text }));
+      onChange(await addComment(bugId, { text }));
       setText('');
     });
   }
 
   return (
     <form ref={formRef} className="form" onSubmit={handleSubmit} noValidate>
-      <FormField
-        label="Your name"
-        required
-        value={author}
-        error={error?.errors.author}
-        onChange={(event) => setAuthor(event.target.value)}
-      />
       <FormField
         as="textarea"
         rows="3"

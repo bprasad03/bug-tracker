@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
 import { useFocusFirstError } from '../hooks/useFocusFirstError.js';
 import { useSubmit } from '../hooks/useSubmit.js';
-import { PRIORITY_LABELS, STATUS_LABELS } from '../utils/bugOptions.js';
+import { PRIORITY_LABELS, STATUS_LABELS } from '../utils/labels.js';
+import { isAdmin } from '../utils/permissions.js';
+import { AssigneeField } from './AssigneeField.jsx';
 import { ActionError } from './Feedback.jsx';
 import { FormField } from './FormField.jsx';
 import { SelectField } from './SelectField.jsx';
@@ -13,17 +16,18 @@ const EMPTY_BUG = {
   stepsToReproduce: '',
   status: 'open',
   priority: 'medium',
-  reporter: '',
-  assignee: '',
+  assignee: null,
 };
 
 function toFormValues(bug) {
-  return Object.fromEntries(Object.keys(EMPTY_BUG).map((field) => [field, bug[field]]));
+  const values = Object.fromEntries(Object.keys(EMPTY_BUG).map((field) => [field, bug[field]]));
+  return { ...values, assignee: bug.assignee?._id ?? '' };
 }
 
 /** Used for both creating and editing. The API validates, and its errors appear under the fields. */
 export function BugForm({ bug = EMPTY_BUG, submitLabel, cancelTo, onSubmit }) {
   const [values, setValues] = useState(() => toFormValues(bug));
+  const { user } = useAuth();
   const { isSubmitting, error, submit } = useSubmit();
   const formRef = useFocusFirstError(error);
 
@@ -34,7 +38,7 @@ export function BugForm({ bug = EMPTY_BUG, submitLabel, cancelTo, onSubmit }) {
 
   function handleSubmit(event) {
     event.preventDefault();
-    submit(() => onSubmit(values));
+    submit(() => onSubmit({ ...values, assignee: values.assignee || null }));
   }
 
   const fieldProps = (name) => ({
@@ -55,12 +59,13 @@ export function BugForm({ bug = EMPTY_BUG, submitLabel, cancelTo, onSubmit }) {
         {...fieldProps('stepsToReproduce')}
       />
       <div className="form__row">
-        <SelectField label="Status" options={STATUS_LABELS} {...fieldProps('status')} />
         <SelectField label="Priority" options={PRIORITY_LABELS} {...fieldProps('priority')} />
-      </div>
-      <div className="form__row">
-        <FormField label="Reporter" required {...fieldProps('reporter')} />
-        <FormField label="Assignee" {...fieldProps('assignee')} />
+        {isAdmin(user) && (
+          <>
+            <SelectField label="Status" options={STATUS_LABELS} {...fieldProps('status')} />
+            <AssigneeField current={bug.assignee} {...fieldProps('assignee')} />
+          </>
+        )}
       </div>
       <ActionError error={error} />
       <div className="actions">

@@ -15,12 +15,20 @@ function toFieldErrors(validationError) {
   );
 }
 
+const DUPLICATE_KEY_CODE = 11000;
+
 // Express recognises error handlers by their four parameters.
 export function errorHandler(error, req, res, next) {
   if (res.headersSent) return next(error);
 
   if (error instanceof mongoose.Error.ValidationError) {
     return res.status(400).json({ message: 'Some fields are invalid', errors: toFieldErrors(error) });
+  }
+
+  if (error.code === DUPLICATE_KEY_CODE) {
+    const fields = Object.keys(error.keyPattern);
+    const errors = Object.fromEntries(fields.map((field) => [field, `This ${field} is already used`]));
+    return res.status(409).json({ message: 'Some fields are already used', errors });
   }
 
   // Also covers Express's own client errors, such as malformed JSON.

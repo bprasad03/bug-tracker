@@ -1,16 +1,12 @@
 import { afterAll, afterEach, beforeAll } from '@jest/globals';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
+import { connectDatabase } from '../src/config/db.js';
 import { Bug } from '../src/models/Bug.js';
+import { User } from '../src/models/User.js';
 
 // The first run downloads a MongoDB binary, which can take minutes.
 const STARTUP_TIMEOUT_MS = 10 * 60 * 1000;
-
-export const validBug = {
-  title: 'Login button is broken',
-  description: 'Nothing happens when the button is clicked.',
-  reporter: 'Asha',
-};
 
 export const unknownId = '64b000000000000000000000';
 
@@ -19,10 +15,10 @@ export function useTestDatabase() {
 
   beforeAll(async () => {
     mongoServer = await MongoMemoryServer.create();
-    await mongoose.connect(mongoServer.getUri());
+    await connectDatabase(mongoServer.getUri());
   }, STARTUP_TIMEOUT_MS);
 
-  afterEach(() => Bug.deleteMany());
+  afterEach(() => Promise.all([Bug.deleteMany(), User.deleteMany()]));
 
   afterAll(async () => {
     await mongoose.disconnect();

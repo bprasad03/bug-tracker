@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { updateBugStatus } from '../api/bugs.js';
 import { useSubmit } from '../hooks/useSubmit.js';
-import { STATUS_LABELS } from '../utils/bugOptions.js';
+import { STATUS_LABELS } from '../utils/labels.js';
 import { ActionError } from './Feedback.jsx';
 import { SelectField } from './SelectField.jsx';
 

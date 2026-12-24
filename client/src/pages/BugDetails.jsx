@@ -5,11 +5,15 @@ import { Comments } from '../components/Comments.jsx';
 import { DeleteButton } from '../components/DeleteButton.jsx';
 import { LoadError, Loading } from '../components/Feedback.jsx';
 import { StatusForm } from '../components/StatusForm.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { useBug } from '../hooks/useBug.js';
 import { formatDateTime } from '../utils/formatDate.js';
+import { canChangeStatus, isAdmin } from '../utils/permissions.js';
+import { personName } from '../utils/personName.js';
 
 export function BugDetails() {
   const { bug, setBug, error, retry } = useBug();
+  const { user } = useAuth();
   const navigate = useNavigate();
 
   if (error) return <LoadError error={error} onRetry={retry} />;
@@ -31,17 +35,19 @@ export function BugDetails() {
             <PriorityBadge priority={bug.priority} />
           </div>
         </div>
-        <div className="actions">
-          <Link to={`/bugs/${bug._id}/edit`} className="button">
-            Edit
-          </Link>
-          <DeleteButton
-            label="Delete"
-            title="Delete this bug?"
-            message={`"${bug.title}" and its comments will be removed permanently.`}
-            onDelete={handleDelete}
-          />
-        </div>
+        {isAdmin(user) && (
+          <div className="actions">
+            <Link to={`/bugs/${bug._id}/edit`} className="button">
+              Edit
+            </Link>
+            <DeleteButton
+              label="Delete"
+              title="Delete this bug?"
+              message={`"${bug.title}" and its comments will be removed permanently.`}
+              onDelete={handleDelete}
+            />
+          </div>
+        )}
       </div>
       <div className="details">
         <div className="details__main">
@@ -58,7 +64,7 @@ export function BugDetails() {
           <Comments bug={bug} onChange={setBug} />
         </div>
         <aside className="card details__side" aria-label="Bug information">
-          <StatusForm bug={bug} onChange={setBug} />
+          {canChangeStatus(user, bug) && <StatusForm bug={bug} onChange={setBug} />}
           <BugFacts bug={bug} />
         </aside>
       </div>
@@ -70,9 +76,9 @@ function BugFacts({ bug }) {
   return (
     <dl className="facts">
       <dt>Reporter</dt>
-      <dd>{bug.reporter}</dd>
+      <dd>{personName(bug.reporter)}</dd>
       <dt>Assignee</dt>
-      <dd>{bug.assignee || 'Unassigned'}</dd>
+      <dd>{bug.assignee?.name ?? 'Unassigned'}</dd>
       <dt>Reported</dt>
       <dd>{formatDateTime(bug.createdAt)}</dd>
       <dt>Last updated</dt>

@@ -12,7 +12,18 @@ function toApiError(error) {
   };
 }
 
+let handleLoggedOut = () => {};
+
+/** Sets what happens when the server says the user is no longer logged in. */
+export function onLoggedOut(handler) {
+  handleLoggedOut = handler;
+}
+
 client.interceptors.response.use(
   (response) => response.data,
-  (error) => Promise.reject(toApiError(error)),
+  (error) => {
+    const apiError = toApiError(error);
+    if (apiError.status === 401) handleLoggedOut();
+    return Promise.reject(apiError);
+  },
 );
