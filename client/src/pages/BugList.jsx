@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getBugs } from '../api/bugs.js';
+import { getProjects } from '../api/projects.js';
 import { BugFilters } from '../components/BugFilters.jsx';
 import { BugTable } from '../components/BugTable.jsx';
 import { EmptyState, LoadError, Loading } from '../components/Feedback.jsx';
@@ -12,6 +13,7 @@ export function BugList() {
   const [searchParams, setSearchParams] = useSearchParams();
   const load = useCallback((signal) => getBugs(searchParams, signal), [searchParams]);
   const { data, error, isLoading, retry } = useFetch(load);
+  const { data: projects } = useFetch(getProjects);
 
   function updateParams(changes) {
     const next = { ...Object.fromEntries(searchParams), ...changes };
@@ -24,9 +26,10 @@ export function BugList() {
       <title>Bugs · Bug Tracker</title>
       <h1>Bugs</h1>
       <BugFilters
+        projects={projects ?? []}
         filters={Object.fromEntries(searchParams)}
         onChange={(changes) => updateParams({ ...changes, page: '' })}
-        onClear={() => updateParams({ q: '', status: '', priority: '', page: '' })}
+        onClear={() => updateParams({ q: '', project: '', status: '', priority: '', page: '' })}
       />
       {!data && !error && <Loading />}
       {error && <LoadError error={error} onRetry={retry} />}

@@ -46,12 +46,13 @@
 
 /* Bug list */
 .filters {
-  grid-template-columns: minmax(280px, 2fr) repeat(3, minmax(130px, 1fr));
+  grid-template-columns: repeat(4, minmax(130px, 1fr));
   align-items: end;
 }
 
 .filters__search {
   display: flex;
+  grid-column: 1 / -1;
   align-items: end;
   gap: 0.5rem;
 }
@@ -94,8 +95,12 @@
   overflow-wrap: anywhere;
 }
 
+.bug-table .issue-key {
+  white-space: nowrap;
+}
+
 .bug-table__title {
-  width: 45%;
+  width: 40%;
   font-weight: 600;
 }
 
@@ -173,10 +178,6 @@
   .filters {
     grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   }
-
-  .filters__search {
-    grid-column: 1 / -1;
-  }
 }
 
 @media (max-width: 640px) {
@@ -209,6 +210,39 @@
   gap: 1.25rem;
   width: min(26rem, 100% - 2rem);
   margin: 4rem auto;
+}
+
+/* Projects */
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 1.25rem;
+}
+
+.member-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding-block: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+
+.member-list .action-error {
+  width: 100%;
+}
+
+.inline-form {
+  display: grid;
+  grid-template-columns: minmax(0, 20rem) auto;
+  align-items: end;
+  justify-content: start;
+  gap: 0.6rem;
+}
+
+.inline-form .action-error {
+  grid-column: 1 / -1;
 }
 
 /* Users */

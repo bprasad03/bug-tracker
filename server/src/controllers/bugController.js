@@ -3,7 +3,8 @@ import { canChangeStatus, visibleBugs } from '../utils/bugAccess.js';
 import { findBugOrFail } from '../utils/findBugOrFail.js';
 import { HttpError } from '../utils/HttpError.js';
 import { parseBugQuery } from '../utils/parseBugQuery.js';
-import { withPeople } from '../utils/withPeople.js';
+import { canAddBugsTo } from '../utils/projectAccess.js';
+import { withReferences } from '../utils/withReferences.js';
 
 const REPORT_FIELDS = ['title', 'description', 'stepsToReproduce', 'priority'];
 const ADMIN_FIELDS = [...REPORT_FIELDS, 'status', 'assignee'];
@@ -22,7 +23,7 @@ const userIdOrNull = (path) => ({
 
 export async function listBugs(req, res) {
   const { filter: searchFilter, sort, page, limit } = parseBugQuery(req.query);
-  const filter = { $and: [visibleBugs(req.user), searchFilter] };
+  const filter = { $and: [await visibleBugs(req.user), searchFilter] };
 
   const [bugs, total] = await Promise.all([
     Bug.aggregate([
@@ -40,6 +41,7 @@ export async function listBugs(req, res) {
     Bug.countDocuments(filter),
   ]);
   await Bug.populate(bugs, [
+    { path: 'project', select: 'name key' },
     { path: 'reporter', select: 'name' },
     { path: 'assignee', select: 'name' },
   ]);
@@ -47,22 +49,40 @@ export async function listBugs(req, res) {
   res.json({ bugs, total, page, limit, totalPages: Math.ceil(total / limit) });
 }
 
+/** Adds a field error, so it is reported together with any other invalid fields. */
+async function checkProject(bug, user) {
+  if (bug.project && !(await canAddBugsTo(bug.project, user))) {
+    bug.invalidate('project', 'Choose an active project that you belong to');
+  }
+}
+
 export async function getBug(req, res) {
   const bug = await findBugOrFail(req.params.id, req.user);
-  res.json(await withPeople(bug));
+  res.json(await withReferences(bug));
 }
 
 export async function createBug(req, res) {
   const fields = req.user.role === 'admin' ? ADMIN_FIELDS : REPORT_FIELDS;
-  const bug = await Bug.create({ ...pickFields(req.body, fields), reporter: req.user._id });
-  res.status(201).json(await withPeople(bug));
+  const bug = new Bug({
+    ...pickFields(req.body, ['project', ...fields]),
+    reporter: req.user._id,
+  });
+  await checkProject(bug, req.user);
+  await bug.save();
+  res.status(201).json(await withReferences(bug));
 }
 
 export async function updateBug(req, res) {
   const bug = await findBugOrFail(req.params.id, req.user);
-  bug.set(pickFields(req.body, ADMIN_FIELDS));
+  if (bug.project) {
+    bug.set(pickFields(req.body, ADMIN_FIELDS));
+  } else {
+    // A bug can be given a project once. Moving it later would break its issue key.
+    bug.set(pickFields(req.body, ['project', ...ADMIN_FIELDS]));
+    await checkProject(bug, req.user);
+  }
   await bug.save();
-  res.json(await withPeople(bug));
+  res.json(await withReferences(bug));
 }
 
 export async function updateBugStatus(req, res) {
@@ -72,7 +92,7 @@ export async function updateBugStatus(req, res) {
   }
   bug.status = req.body?.status;
   await bug.save();
-  res.json(await withPeople(bug));
+  res.json(await withReferences(bug));
 }
 
 export async function deleteBug(req, res) {

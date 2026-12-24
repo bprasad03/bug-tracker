@@ -29,6 +29,7 @@ export function BugDetails() {
       <title>{`${bug.title} · Bug Tracker`}</title>
       <div className="page-header">
         <div>
+          {bug.issueKey && <p className="issue-key">{bug.issueKey}</p>}
           <h1>{bug.title}</h1>
           <div className="badges">
             <StatusBadge status={bug.status} />
@@ -75,6 +76,14 @@ export function BugDetails() {
 function BugFacts({ bug }) {
   return (
     <dl className="facts">
+      <dt>Project</dt>
+      <dd>
+        {bug.project ? (
+          <Link to={`/projects/${bug.project._id}`}>{bug.project.name}</Link>
+        ) : (
+          'No project'
+        )}
+      </dd>
       <dt>Reporter</dt>
       <dd>{personName(bug.reporter)}</dd>
       <dt>Assignee</dt>

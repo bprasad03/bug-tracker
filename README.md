@@ -1,6 +1,6 @@
 # Bug Tracker
 
-Small teams lose track of bugs in chats and spreadsheets. This app keeps them in one place: report bugs, set their status and priority, assign them, and discuss them in comments. People log in, and their role decides what they can see and do.
+Small teams lose track of bugs in chats and spreadsheets. This app keeps them in one place: group bugs into projects, set their status and priority, assign them, and discuss them in comments. People log in, and their role decides what they can see and do.
 
 Built with MongoDB, Express, React (Vite) and Node.js.
 
@@ -41,7 +41,7 @@ If you change `PORT`, change the proxy target in `client/vite.config.js` too.
 
 ## Run
 
-Optionally, add 5 demo accounts and 12 sample bugs. This never deletes data, and it skips samples that already exist. Do not run it on a public server, because the demo accounts include an admin:
+Optionally, add 5 demo accounts, 2 projects and 12 sample bugs. This never deletes data, and it skips samples that already exist. Do not run it on a public server, because the demo accounts include an admin:
 
 ```sh
 cd server
@@ -75,8 +75,10 @@ Admins change other people's roles on the Users page. After seeding, you can als
 
 | | Admin | Developer | Reporter |
 | --- | --- | --- | --- |
-| See bugs | All | Assigned to or reported by them | Assigned to or reported by them |
-| Report bugs | Yes | No | Yes |
+| See projects | All | Where they are a member | Where they are a member |
+| Create, edit and archive projects, manage members | Yes | No | No |
+| See bugs | All | In their projects, assigned to or reported by them | In their projects, assigned to or reported by them |
+| Report bugs | In any active project | No | In their active projects |
 | Change status | Yes | On bugs assigned to them | No |
 | Edit, assign and delete bugs | Yes | No | No |
 | Comment | Yes | On bugs they can see | On bugs they can see |
@@ -84,6 +86,17 @@ Admins change other people's roles on the Users page. After seeding, you can als
 | Manage users | Yes | No | No |
 
 The API enforces these rules. The client only hides what a user cannot do.
+
+## Projects and issue keys
+
+Every new bug belongs to a project and gets a key such as `SHOP-1`. Numbers count up separately in each project and are never reused. They come from an atomic counter, so bugs created at the same moment cannot get the same number.
+
+- A project's key cannot change, and a bug cannot move to another project, so issue keys stay valid.
+- Bugs can be assigned to admins and to developers who are members of the project.
+- Removing a member also removes their access to the project's bugs. They cannot be removed while they have unfinished bugs in it.
+- Archiving keeps a project and its bugs, and only stops new bugs. It can be undone.
+
+Bugs saved before projects existed keep working without one. An admin can choose a project for them on the edit page, once. Running the seed again moves older sample bugs into the demo projects.
 
 ### Bugs from before accounts existed
 
@@ -114,9 +127,16 @@ npm run build
 | GET | `/api/auth/me` | The logged-in user |
 | GET | `/api/users` | List users (admin) |
 | PATCH | `/api/users/:id` | Change `role` or `isActive` (admin) |
+| GET | `/api/projects` | List the projects the user may see |
+| GET | `/api/projects/:id` | Get one project with its members |
+| POST | `/api/projects` | Create a project (admin): `{ "name", "key", "description" }` |
+| PATCH | `/api/projects/:id` | Change `name`, `description` or `status` (admin) |
+| DELETE | `/api/projects/:id` | Archive a project (admin) |
+| POST | `/api/projects/:id/members` | Add a member (admin): `{ "userId" }` |
+| DELETE | `/api/projects/:id/members/:userId` | Remove a member (admin) |
 | GET | `/api/stats` | Total, counts by status and priority, 5 newest bugs |
 | GET | `/api/bugs` | List bugs (see below) |
-| POST | `/api/bugs` | Create a bug |
+| POST | `/api/bugs` | Create a bug in a `project` |
 | GET | `/api/bugs/:id` | Get one bug with its comments |
 | PUT | `/api/bugs/:id` | Update a bug; fields left out keep their value |
 | DELETE | `/api/bugs/:id` | Delete a bug |
@@ -132,7 +152,8 @@ Query parameters of `GET /api/bugs`:
 
 | Name | Values |
 | --- | --- |
-| `q` | Text to find in the title or description |
+| `q` | Text to find in the title, description or issue key |
+| `project` | A project ID |
 | `status` | `open`, `in_progress`, `resolved`, `closed` |
 | `priority` | `low`, `medium`, `high`, `critical` |
 | `sort` | `newest` (default), `oldest`, `updated`, `priority` |
@@ -147,18 +168,19 @@ Errors always look like this, with `errors` empty when no single field is at fau
 { "message": "Some fields are invalid", "errors": { "title": "Title is required" } }
 ```
 
-Status codes: 400 for invalid data or a bad ID, 401 when not logged in, 403 when not allowed, 404 when something is not found or not visible to the user, 409 for an email that is already used, 413 for a request body over 100 KB, 429 after too many login attempts, and 500 for server errors.
+Status codes: 400 for invalid data or a bad ID, 401 when not logged in, 403 when not allowed, 404 when something is not found or not visible to the user, 409 for an email or project key that is already used, or a member who still has unfinished bugs, 413 for a request body over 100 KB, 429 after too many login attempts, and 500 for server errors.
 
 ## Project structure
 
 ```
 server/src/
   config/       Environment and database connection
-  models/       Bug and user schemas
+  models/       Bug, project, counter and user schemas
   controllers/  Request handlers
   routes/       URL to controller mapping
   middleware/   Login, roles, validation and error handling
-  validators/   Zod schemas for accounts
+  validators/   Zod schemas for accounts and projects
+  services/     Issue key numbering
   utils/        Permissions, sessions, query parsing
   scripts/      make-admin
   seed/         Sample data
@@ -179,7 +201,8 @@ client/src/
 - Logging out clears the cookie, but a copied token stays valid for up to 24 hours unless an admin deactivates the account.
 - Login attempts are counted in memory, per server and IP address. Behind a hosting proxy, set Express's `trust proxy`, or all visitors share one limit.
 - The login cookie is only sent within one site, so the client and the API must share a domain when deployed.
-- There are no projects or teams yet.
+- Roles apply to the whole app. A person cannot have a different role in each project.
+- Bugs in an archived project can still be edited and commented on.
 - If two people edit the same bug at once, the last save wins.
 - Search scans every bug, which is fine for thousands of bugs but not for millions.
 - Comments cannot be edited. They are stored inside the bug, which MongoDB limits to 16 MB.

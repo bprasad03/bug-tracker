@@ -3,8 +3,8 @@ import { FormField } from './FormField.jsx';
 import { SelectField } from './SelectField.jsx';
 
 /** `filters` comes from the URL. `onChange` receives only the values that changed. */
-export function BugFilters({ filters, onChange, onClear }) {
-  const hasFilters = Boolean(filters.q || filters.status || filters.priority);
+export function BugFilters({ filters, projects, onChange, onClear }) {
+  const hasFilters = Boolean(filters.q || filters.project || filters.status || filters.priority);
 
   function handleSearch(event) {
     event.preventDefault();
@@ -24,13 +24,19 @@ export function BugFilters({ filters, onChange, onClear }) {
           key={filters.q}
           type="search"
           name="q"
-          label="Search title and description"
+          label="Search title, description or issue key"
           defaultValue={filters.q}
         />
         <button type="submit" className="button">
           Search
         </button>
       </form>
+      <SelectField
+        label="Project"
+        options={Object.fromEntries(projects.map(({ _id, name }) => [_id, name]))}
+        placeholder="All projects"
+        {...selectProps('project')}
+      />
       <SelectField
         label="Status"
         options={STATUS_LABELS}

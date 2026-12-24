@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { Bug } from '../src/models/Bug.js';
 import { unknownId, useTestDatabase } from './testDatabase.js';
-import { bugBy, loginAs } from './testUsers.js';
+import { bugBy, loginAs, testProjectId } from './testUsers.js';
 
 useTestDatabase();
 
 const report = {
+  project: testProjectId,
   title: 'Login button is broken',
   description: 'Nothing happens when the button is clicked.',
 };
@@ -24,6 +25,8 @@ describe('POST /api/bugs', () => {
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject({
       ...report,
+      issueKey: 'TEST-1',
+      project: { _id: testProjectId, key: 'TEST', name: 'Test project' },
       status: 'open',
       priority: 'medium',
       resolvedAt: null,
@@ -53,6 +56,7 @@ describe('POST /api/bugs', () => {
       'assignee',
       'description',
       'priority',
+      'project',
       'status',
       'title',
     ]);
@@ -128,6 +132,7 @@ describe('GET /api/bugs', () => {
     ['page', 'page=0'],
     ['status', 'status=done'],
     ['sort', 'sort=random'],
+    ['project', 'project=abc'],
     ['q', 'q=%00'],
     ['q', 'q=a&q=b'],
   ])('rejects an invalid %s (%s)', async (field, query) => {

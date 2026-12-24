@@ -3,6 +3,8 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import { connectDatabase } from '../src/config/db.js';
 import { Bug } from '../src/models/Bug.js';
+import { Project } from '../src/models/Project.js';
+import { ProjectCounter } from '../src/models/ProjectCounter.js';
 import { User } from '../src/models/User.js';
 
 // The first run downloads a MongoDB binary, which can take minutes.
@@ -18,7 +20,9 @@ export function useTestDatabase() {
     await connectDatabase(mongoServer.getUri());
   }, STARTUP_TIMEOUT_MS);
 
-  afterEach(() => Promise.all([Bug.deleteMany(), User.deleteMany()]));
+  afterEach(() =>
+    Promise.all([Bug, Project, ProjectCounter, User].map((model) => model.deleteMany())),
+  );
 
   afterAll(async () => {
     await mongoose.disconnect();

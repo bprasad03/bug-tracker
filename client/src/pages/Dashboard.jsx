@@ -64,6 +64,7 @@ function Overview({ stats }) {
               <div>
                 <Link to={`/bugs/${bug._id}`}>{bug.title}</Link>
                 <p className="muted">
+                  {bug.issueKey && <span className="issue-key">{bug.issueKey} </span>}
                   {personName(bug.reporter)}, {formatDate(bug.createdAt)}
                 </p>
               </div>

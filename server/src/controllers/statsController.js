@@ -14,7 +14,7 @@ async function countBy(field, values, filter) {
 }
 
 export async function getStats(req, res) {
-  const filter = visibleBugs(req.user);
+  const filter = await visibleBugs(req.user);
   const [total, byStatus, byPriority, newest] = await Promise.all([
     Bug.countDocuments(filter),
     countBy('status', STATUSES, filter),
@@ -22,7 +22,7 @@ export async function getStats(req, res) {
     Bug.find(filter)
       .sort({ createdAt: -1, _id: -1 })
       .limit(NEWEST_COUNT)
-      .select('title status priority reporter createdAt')
+      .select('issueKey title status priority reporter createdAt')
       .populate('reporter', 'name'),
   ]);
 

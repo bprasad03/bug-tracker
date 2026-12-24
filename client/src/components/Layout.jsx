@@ -21,6 +21,7 @@ export function Layout() {
             <NavLink to="/bugs" end>
               Bugs
             </NavLink>
+            <NavLink to="/projects">Projects</NavLink>
             {isAdmin(user) && <NavLink to="/users">Users</NavLink>}
           </nav>
           {canReportBugs(user) && (

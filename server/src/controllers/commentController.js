@@ -1,13 +1,13 @@
 import { canDeleteComment } from '../utils/bugAccess.js';
 import { findBugOrFail } from '../utils/findBugOrFail.js';
 import { HttpError } from '../utils/HttpError.js';
-import { withPeople } from '../utils/withPeople.js';
+import { withReferences } from '../utils/withReferences.js';
 
 export async function addComment(req, res) {
   const bug = await findBugOrFail(req.params.id, req.user);
   bug.comments.push({ author: req.user._id, text: req.body?.text });
   await bug.save();
-  res.status(201).json(await withPeople(bug));
+  res.status(201).json(await withReferences(bug));
 }
 
 export async function deleteComment(req, res) {
@@ -19,5 +19,5 @@ export async function deleteComment(req, res) {
   }
   comment.deleteOne();
   await bug.save();
-  res.json(await withPeople(bug));
+  res.json(await withReferences(bug));
 }

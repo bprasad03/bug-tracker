@@ -1,7 +1,19 @@
-/** Admins see every bug. Everyone else sees the bugs they reported or are assigned to. */
-export function visibleBugs(user) {
+import { Project } from '../models/Project.js';
+import { visibleProjects } from './projectAccess.js';
+
+/**
+ * Builds the filter for the bugs a user may see. Admins see every bug. Everyone else sees
+ * the bugs they reported or are assigned to, in the projects they are a member of.
+ */
+export async function visibleBugs(user) {
   if (user.role === 'admin') return {};
-  return { $or: [{ reporter: user._id }, { assignee: user._id }] };
+
+  const projectIds = await Project.distinct('_id', visibleProjects(user));
+  return {
+    // Null matches bugs saved before projects existed.
+    project: { $in: [...projectIds, null] },
+    $or: [{ reporter: user._id }, { assignee: user._id }],
+  };
 }
 
 export function canChangeStatus(user, bug) {

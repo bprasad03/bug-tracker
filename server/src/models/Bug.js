@@ -1,11 +1,21 @@
 import mongoose from 'mongoose';
+import { nextIssueKey } from '../services/issueKeyService.js';
+import { Project } from './Project.js';
 import { User } from './User.js';
 
 export const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
 export const PRIORITIES = ['low', 'medium', 'high', 'critical'];
-const FINISHED_STATUSES = ['resolved', 'closed'];
+export const FINISHED_STATUSES = ['resolved', 'closed'];
 
 const userReference = { type: mongoose.Schema.Types.ObjectId, ref: 'User' };
+
+/** Bugs go to admins, or to active developers who are members of the bug's project. */
+async function canBeAssigned(userId, projectId) {
+  const user = await User.findOne({ _id: userId, isActive: true }).select('role');
+  if (user?.role === 'admin') return true;
+  if (user?.role !== 'developer') return false;
+  return !projectId || Boolean(await Project.exists({ _id: projectId, members: userId }));
+}
 
 const commentSchema = new mongoose.Schema({
   author: { ...userReference, required: true },
@@ -18,8 +28,19 @@ const commentSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
+function isNewBug() {
+  return this.isNew;
+}
+
 const bugSchema = new mongoose.Schema(
   {
+    issueKey: { type: String, unique: true, sparse: true },
+    project: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Project',
+      // Bugs saved before projects existed can still be edited without one.
+      required: [isNewBug, 'Project is required'],
+    },
     title: {
       type: String,
       trim: true,
@@ -52,8 +73,10 @@ const bugSchema = new mongoose.Schema(
       default: null,
       validate: {
         // Runs only when the assignee changes, so later role changes do not block other edits.
-        validator: async (id) => id === null || User.canBeAssigned(id),
-        message: 'Assignee must be an active developer or admin',
+        validator(id) {
+          return id === null || canBeAssigned(id, this.project);
+        },
+        message: 'Assignee must be an admin or a developer in the project',
       },
     },
     resolvedAt: { type: Date, default: null },
@@ -68,6 +91,13 @@ bugSchema.pre('save', function updateResolvedAt() {
   } else if (!this.resolvedAt) {
     // Moving from resolved to closed keeps the original date.
     this.resolvedAt = new Date();
+  }
+});
+
+// Runs after validation, so rejected bugs do not use up a number.
+bugSchema.pre('save', async function addIssueKey() {
+  if (this.project && !this.issueKey) {
+    this.issueKey = await nextIssueKey(this.project);
   }
 });
 

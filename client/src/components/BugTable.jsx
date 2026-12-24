@@ -8,6 +8,7 @@ export function BugTable({ bugs }) {
       <table className="bug-table">
         <thead>
           <tr>
+            <th scope="col">Key</th>
             <th scope="col">Title</th>
             <th scope="col">Status</th>
             <th scope="col">Priority</th>
@@ -18,6 +19,7 @@ export function BugTable({ bugs }) {
         <tbody>
           {bugs.map((bug) => (
             <tr key={bug._id}>
+              <td className="issue-key">{bug.issueKey}</td>
               <td className="bug-table__title">
                 <Link to={`/bugs/${bug._id}`}>{bug.title}</Link>
               </td>

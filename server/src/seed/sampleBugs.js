@@ -4,6 +4,7 @@ const daysAgo = (days) => new Date(Date.now() - days * DAY_IN_MS);
 export const sampleBugs = [
   {
     title: 'Checkout button does nothing on Safari',
+    project: 'SHOP',
     description: 'Tapping "Place order" on Safari has no effect and shows no error. Chrome works.',
     stepsToReproduce: '1. Open the shop in Safari\n2. Add any item to the cart\n3. Tap "Place order"',
     status: 'open',
@@ -21,6 +22,7 @@ export const sampleBugs = [
   },
   {
     title: 'Password reset email arrives twice',
+    project: 'PORTAL',
     description: 'Users get two identical reset emails, and only the link in the second one works.',
     stepsToReproduce: '1. Click "Forgot password"\n2. Enter a registered email\n3. Check the inbox',
     status: 'in_progress',
@@ -38,6 +40,7 @@ export const sampleBugs = [
   },
   {
     title: 'CSV export drops accented characters',
+    project: 'SHOP',
     description: 'Names such as "José" appear as "JosÃ©" when the exported file is opened in Excel.',
     stepsToReproduce: '1. Create a customer named José\n2. Export customers to CSV\n3. Open it in Excel',
     status: 'open',
@@ -47,6 +50,7 @@ export const sampleBugs = [
   },
   {
     title: 'Dashboard takes over 10 seconds to load',
+    project: 'SHOP',
     description: 'Accounts with more than 5,000 orders wait 10 to 15 seconds for the dashboard.',
     status: 'in_progress',
     priority: 'high',
@@ -56,6 +60,7 @@ export const sampleBugs = [
   },
   {
     title: 'Dark mode hides the date picker text',
+    project: 'SHOP',
     description: 'The date picker shows dark grey text on a black background in dark mode.',
     stepsToReproduce: '1. Turn on dark mode\n2. Open Reports\n3. Click the date range field',
     status: 'open',
@@ -65,6 +70,7 @@ export const sampleBugs = [
   },
   {
     title: 'Uploading a 10 MB image crashes the profile page',
+    project: 'SHOP',
     description: 'Large profile photos cause a blank page. The limit should be checked before upload.',
     stepsToReproduce: '1. Open Profile\n2. Choose an image over 10 MB\n3. Click Save',
     status: 'resolved',
@@ -83,6 +89,7 @@ export const sampleBugs = [
   },
   {
     title: 'Search ignores the last typed character',
+    project: 'SHOP',
     description: 'Searching for "invoice" sends "invoic" to the API, so the results are too broad.',
     status: 'closed',
     priority: 'medium',
@@ -93,6 +100,7 @@ export const sampleBugs = [
   },
   {
     title: 'Discount is applied twice on refunded orders',
+    project: 'SHOP',
     description: 'Refunding an order with a coupon subtracts the discount again, so totals are wrong.',
     stepsToReproduce: '1. Place an order with a coupon\n2. Refund one item\n3. Compare the totals',
     status: 'open',
@@ -103,6 +111,7 @@ export const sampleBugs = [
   },
   {
     title: 'Typo in the welcome email subject',
+    project: 'SHOP',
     description: 'The subject says "Welcom to the team" instead of "Welcome to the team".',
     status: 'closed',
     priority: 'low',
@@ -113,6 +122,7 @@ export const sampleBugs = [
   },
   {
     title: 'Notifications show the wrong time zone',
+    project: 'PORTAL',
     description: 'Notification times are in UTC instead of the time zone in the user settings.',
     stepsToReproduce: '1. Set the time zone to Tokyo\n2. Trigger a notification\n3. Read its time',
     status: 'open',
@@ -122,6 +132,7 @@ export const sampleBugs = [
   },
   {
     title: 'Mobile menu stays open after navigation',
+    project: 'PORTAL',
     description: 'On small screens the menu covers the new page until it is closed by hand.',
     status: 'resolved',
     priority: 'low',
@@ -132,6 +143,7 @@ export const sampleBugs = [
   },
   {
     title: 'Session expires while filling in long forms',
+    project: 'SHOP',
     description: 'Users are signed out after 15 minutes even while typing, and lose their input.',
     stepsToReproduce: '1. Open a long form\n2. Type for 15 minutes\n3. Click Save',
     status: 'in_progress',

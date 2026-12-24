@@ -2,7 +2,6 @@ import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 
 export const ROLES = ['admin', 'developer', 'reporter'];
-const ASSIGNABLE_ROLES = ['admin', 'developer'];
 const HASH_ROUNDS = 12;
 
 const userSchema = new mongoose.Schema(
@@ -31,10 +30,5 @@ userSchema.pre('save', async function hashPassword() {
     this.password = await bcrypt.hash(this.password, HASH_ROUNDS);
   }
 });
-
-userSchema.statics.canBeAssigned = async function canBeAssigned(id) {
-  const user = await this.exists({ _id: id, isActive: true, role: { $in: ASSIGNABLE_ROLES } });
-  return Boolean(user);
-};
 
 export const User = mongoose.model('User', userSchema);
