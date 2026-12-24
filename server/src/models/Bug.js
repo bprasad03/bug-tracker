@@ -54,7 +54,12 @@ const bugSchema = new mongoose.Schema(
       required: [true, 'Description is required'],
       maxlength: [5000, 'Description must be at most 5000 characters'],
     },
-    stepsToReproduce: { type: String, trim: true, default: '' },
+    stepsToReproduce: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: [5000, 'Steps to reproduce must be at most 5000 characters'],
+    },
     status: {
       type: String,
       required: [true, 'Status is required'],

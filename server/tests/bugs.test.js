@@ -46,6 +46,18 @@ describe('POST /api/bugs', () => {
     });
   });
 
+  test('limits steps to reproduce to 5000 characters', async () => {
+    const atLimit = await api.post('/api/bugs').send({ ...report, stepsToReproduce: 'x'.repeat(5000) });
+    const tooLong = await api.post('/api/bugs').send({ ...report, stepsToReproduce: 'x'.repeat(5001) });
+
+    expect(atLimit.status).toBe(201);
+    expect(tooLong.status).toBe(400);
+    expect(tooLong.body).toEqual({
+      message: 'Some fields are invalid',
+      errors: { stepsToReproduce: 'Steps to reproduce must be at most 5000 characters' },
+    });
+  });
+
   test('reports every invalid field', async () => {
     const response = await api
       .post('/api/bugs')
