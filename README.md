@@ -29,7 +29,7 @@ npm install
 | `CLIENT_ORIGIN` | Browser origin allowed by CORS | `http://localhost:5173` |
 | `JWT_SECRET` | Signs login tokens, at least 32 characters | See below |
 | `SEED_PASSWORD` | Password for the demo accounts, only used by the seed | Your choice, 8 characters or more |
-| `NODE_ENV` | Set to `production` when deployed, so the login cookie needs HTTPS | |
+| `NODE_ENV` | Set to `production` when deployed. The server then also serves the built client, and the login cookie needs HTTPS | |
 
 Generate a value for `JWT_SECRET`, and never commit it:
 
@@ -109,12 +109,34 @@ cd server
 npm test
 ```
 
-The tests use an in-memory MongoDB, so they never touch your data. The first run may download a MongoDB binary.
+The tests use an in-memory MongoDB, so they never touch your data. The first run may download a MongoDB binary. One test checks the built client, and is skipped until you have run the client build below.
 
 ```sh
 cd client
 npm run build
 ```
+
+## Deploy to Render
+
+The app runs as one Render web service. With `NODE_ENV=production`, Express serves the built client from `client/dist` and sends every page that is not under `/api` to `index.html`. Unknown `/api` routes still return the JSON 404.
+
+Create a web service from this repository, leave the root directory empty, and set:
+
+| Setting | Value |
+| --- | --- |
+| Runtime | Node |
+| Build command | `cd client && npm ci --include=dev && npm run build && cd ../server && npm ci --omit=dev` |
+| Start command | `cd server && npm start` |
+
+`--include=dev` is needed because Vite is a dev dependency, and npm skips dev dependencies when `NODE_ENV` is `production`.
+
+Add these environment variables to the service: `NODE_ENV=production`, `MONGO_URI` (for example a MongoDB Atlas connection string), and `JWT_SECRET`. Render sets `PORT` itself. `CLIENT_ORIGIN` is not needed, because the client and the API share one origin.
+
+If the client was not built, every page returns a 404 error.
+
+Before opening the app to the public, set Express's `trust proxy`. Until then, all visitors behind Render's proxy count as one, so 10 failed logins by anyone block everyone from logging in for 15 minutes.
+
+The build and production mode were tested locally, but not on Render itself.
 
 ## API
 
@@ -199,8 +221,8 @@ client/src/
 
 - Email addresses are not verified, and there is no password reset or password change.
 - Logging out clears the cookie, but a copied token stays valid for up to 24 hours unless an admin deactivates the account.
-- Login attempts are counted in memory, per server and IP address. Behind a hosting proxy, set Express's `trust proxy`, or all visitors share one limit.
-- The login cookie is only sent within one site, so the client and the API must share a domain when deployed.
+- Login attempts are counted in memory, per server and IP address. Behind a hosting proxy, all visitors currently share one limit (see Deploy to Render).
+- The login cookie is only sent within one site, so hosting the client and the API on separate domains, such as Vercel and Render, does not work without changes.
 - Roles apply to the whole app. A person cannot have a different role in each project.
 - Bugs in an archived project can still be edited and commented on.
 - If two people edit the same bug at once, the last save wins.
@@ -209,4 +231,3 @@ client/src/
 - There are no attachments, notifications or change history.
 - Form fields are validated by the API on submit, not while typing.
 - The client has no automated tests.
-- The Express server does not serve the built client. In production, host `client/dist` separately, route `/api` to the API, and send unknown paths to `index.html`.
