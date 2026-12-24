@@ -61,6 +61,17 @@
   flex: 1;
 }
 
+.filters__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  /* Lines the label up with the select boxes beside it. */
+  min-height: 2.4rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .filters > .button {
   justify-self: start;
 }

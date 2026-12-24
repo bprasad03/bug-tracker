@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { Bug } from '../src/models/Bug.js';
+import { Project } from '../src/models/Project.js';
 import { unknownId, useTestDatabase } from './testDatabase.js';
 import { bugBy, loginAs, testProjectId } from './testUsers.js';
 
@@ -139,7 +140,57 @@ describe('GET /api/bugs', () => {
     expect(response.body).toMatchObject({ total: 3, page: 2, limit: 2, totalPages: 2 });
   });
 
+  describe('assignedToMe', () => {
+    test('shows only bugs assigned to the logged-in user', async () => {
+      const { user: developer } = await loginAs('developer');
+      await Bug.create([
+        bugBy(admin, { title: 'Mine', assignee: admin._id }),
+        bugBy(admin, { title: 'Unassigned' }),
+        bugBy(admin, { title: 'Theirs', assignee: developer._id }),
+      ]);
+
+      const response = await list({ assignedToMe: 'true' });
+
+      expect(response.status).toBe(200);
+      expect(titles(response)).toEqual(['Mine']);
+      expect(response.body.total).toBe(1);
+      expect((await list({ assignedToMe: 'false' })).body.total).toBe(3);
+    });
+
+    test('keeps the permission rules', async () => {
+      const { user: developer, api: developerApi } = await loginAs('developer');
+      const otherProject = await Project.create({
+        name: 'Other project',
+        key: 'OTHER',
+        owner: admin._id,
+        members: [developer._id],
+      });
+      await Bug.create([
+        bugBy(admin, { title: 'In my project', assignee: developer._id }),
+        bugBy(admin, { title: 'In a project I left', project: otherProject._id, assignee: developer._id }),
+      ]);
+      // Assignees must be members when assigned, so remove the developer afterwards.
+      await Project.updateOne({ _id: otherProject._id }, { $pull: { members: developer._id } });
+
+      const response = await developerApi.get('/api/bugs').query({ assignedToMe: 'true' });
+
+      expect(response.status).toBe(200);
+      expect(titles(response)).toEqual(['In my project']);
+    });
+
+    test('combines with other filters', async () => {
+      await Bug.create([
+        bugBy(admin, { title: 'Mine open', assignee: admin._id }),
+        bugBy(admin, { title: 'Mine closed', assignee: admin._id, status: 'closed' }),
+        bugBy(admin, { title: 'Unassigned open' }),
+      ]);
+
+      expect(titles(await list({ assignedToMe: 'true', status: 'open' }))).toEqual(['Mine open']);
+    });
+  });
+
   test.each([
+    ['assignedToMe', 'assignedToMe=yes'],
     ['limit', 'limit=101'],
     ['page', 'page=0'],
     ['status', 'status=done'],

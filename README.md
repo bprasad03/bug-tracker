@@ -178,9 +178,12 @@ Query parameters of `GET /api/bugs`:
 | `project` | A project ID |
 | `status` | `open`, `in_progress`, `resolved`, `closed` |
 | `priority` | `low`, `medium`, `high`, `critical` |
+| `assignedToMe` | `true` for only the bugs assigned to the logged-in user, `false` (default) for all |
 | `sort` | `newest` (default), `oldest`, `updated`, `priority` |
 | `page` | From 1 (default 1) |
 | `limit` | 1 to 100 (default 10) |
+
+Filters only narrow the bugs the user may see. With `assignedToMe=true`, a developer still sees only bugs in their projects, and a reporter gets an empty list, because reporters are never assigned bugs.
 
 The list leaves out comments. It returns `{ bugs, total, page, limit, totalPages }`.
 

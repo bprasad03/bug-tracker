@@ -15,8 +15,11 @@ const SORTS = {
   priority: { priorityRank: -1, createdAt: -1, _id: -1 },
 };
 
-/** Turns the query string of GET /api/bugs into a filter, sort and page. */
-export function parseBugQuery(query) {
+/**
+ * Turns the query string of GET /api/bugs into a filter, sort and page.
+ * `user` is the logged-in user, for filters such as assignedToMe.
+ */
+export function parseBugQuery(query, user) {
   const errors = {};
 
   function readChoice(name, choices) {
@@ -49,6 +52,15 @@ export function parseBugQuery(query) {
     return new mongoose.Types.ObjectId(value);
   }
 
+  function readBoolean(name) {
+    const value = query[name];
+    if (value === undefined || value === 'false') return false;
+    if (value !== 'true') {
+      errors[name] = 'Must be true or false';
+    }
+    return value === 'true';
+  }
+
   function readSearch() {
     const value = query.q ?? '';
     // MongoDB rejects a regex that contains a null character.
@@ -66,6 +78,7 @@ export function parseBugQuery(query) {
   const page = readNumber('page', 1, MAX_PAGE);
   const limit = readNumber('limit', DEFAULT_LIMIT, MAX_LIMIT);
   const search = readSearch();
+  const assignedToMe = readBoolean('assignedToMe');
 
   if (Object.keys(errors).length > 0) {
     throw new HttpError(400, 'Invalid query parameters', errors);
@@ -75,6 +88,7 @@ export function parseBugQuery(query) {
   if (status) filter.status = status;
   if (priority) filter.priority = priority;
   if (project) filter.project = project;
+  if (assignedToMe) filter.assignee = user._id;
   if (search) {
     const pattern = { $regex: escapeRegex(search), $options: 'i' };
     filter.$or = [{ title: pattern }, { description: pattern }, { issueKey: pattern }];

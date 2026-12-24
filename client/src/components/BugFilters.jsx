@@ -1,10 +1,15 @@
+import { useAuth } from '../context/AuthContext.jsx';
 import { PRIORITY_LABELS, SORT_LABELS, STATUS_LABELS } from '../utils/labels.js';
+import { canBeAssigned } from '../utils/permissions.js';
 import { FormField } from './FormField.jsx';
 import { SelectField } from './SelectField.jsx';
 
 /** `filters` comes from the URL. `onChange` receives only the values that changed. */
 export function BugFilters({ filters, projects, onChange, onClear }) {
-  const hasFilters = Boolean(filters.q || filters.project || filters.status || filters.priority);
+  const { user } = useAuth();
+  const hasFilters = Boolean(
+    filters.q || filters.project || filters.status || filters.priority || filters.assignedToMe,
+  );
 
   function handleSearch(event) {
     event.preventDefault();
@@ -55,6 +60,17 @@ export function BugFilters({ filters, projects, onChange, onClear }) {
         value={filters.sort ?? 'newest'}
         onChange={(event) => onChange({ sort: event.target.value })}
       />
+      {/* Reporters are never assigned bugs, so the filter would always be empty for them. */}
+      {canBeAssigned(user) && (
+        <label className="filters__checkbox">
+          <input
+            type="checkbox"
+            checked={filters.assignedToMe === 'true'}
+            onChange={(event) => onChange({ assignedToMe: event.target.checked ? 'true' : '' })}
+          />
+          Assigned to me
+        </label>
+      )}
       {hasFilters && (
         <button type="button" className="button" onClick={onClear}>
           Clear filters
