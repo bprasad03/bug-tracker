@@ -29,7 +29,9 @@ export function BugList() {
         projects={projects ?? []}
         filters={Object.fromEntries(searchParams)}
         onChange={(changes) => updateParams({ ...changes, page: '' })}
-        onClear={() => updateParams({ q: '', project: '', status: '', priority: '', page: '' })}
+        onClear={() =>
+          updateParams({ q: '', project: '', status: '', priority: '', assignedToMe: '', page: '' })
+        }
       />
       {!data && !error && <Loading />}
       {error && <LoadError error={error} onRetry={retry} />}

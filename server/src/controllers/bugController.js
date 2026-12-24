@@ -22,7 +22,8 @@ const userIdOrNull = (path) => ({
 });
 
 export async function listBugs(req, res) {
-  const { filter: searchFilter, sort, page, limit } = parseBugQuery(req.query);
+  const { filter: searchFilter, sort, page, limit } = parseBugQuery(req.query, req.user);
+  // The visibility filter stays, so assignedToMe and the other filters can only narrow it.
   const filter = { $and: [await visibleBugs(req.user), searchFilter] };
 
   const [bugs, total] = await Promise.all([
