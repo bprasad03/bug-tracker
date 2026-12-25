@@ -2,7 +2,34 @@
 
 Small teams lose track of bugs in chats and spreadsheets. This app keeps them in one place: group bugs into projects, set their status and priority, assign them, and discuss them in comments. People log in, and their role decides what they can see and do.
 
-Built with MongoDB, Express, React (Vite) and Node.js.
+## Features
+
+- Register, log in and log out, with three roles: admin, developer and reporter
+- Projects with members, and issue keys such as `SHOP-1`
+- Report, edit, assign and delete bugs, with status and priority
+- Search, filters (including "Assigned to me"), sorting and pagination
+- Comments on each bug
+- Dashboard with totals, counts by status and priority, and the newest bugs
+- User management for admins
+- Validation messages under each field, and clear loading, empty and error states
+
+## Technologies
+
+| Part | Used |
+| --- | --- |
+| Frontend | React, React Router, Axios, Vite, plain CSS |
+| Backend | Node.js, Express, Mongoose, Zod |
+| Database | MongoDB |
+| Login and security | JSON Web Tokens in an httpOnly cookie, bcrypt, rate limiting |
+| Tests | Jest, Supertest, mongodb-memory-server, Node's test runner |
+
+## Screenshots
+
+| Dashboard | Bug list |
+| --- | --- |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Bug list with search and filters](docs/screenshots/bug-list.png) |
+| **Bug details** | **Projects** |
+| ![Bug details](docs/screenshots/bug-details.png) | ![Projects page](docs/screenshots/projects.png) |
 
 ## Requirements
 
@@ -41,12 +68,14 @@ If you change `PORT`, change the proxy target in `client/vite.config.js` too.
 
 ## Run
 
-Optionally, add 5 demo accounts, 2 projects and 12 sample bugs. This never deletes data, and it skips samples that already exist. Do not run it on a public server, because the demo accounts include an admin:
+First set `JWT_SECRET` and `SEED_PASSWORD` in `server/.env`. Then add 5 demo accounts, 2 projects and 12 sample bugs:
 
 ```sh
 cd server
 npm run seed
 ```
+
+This is the quickest way to try the app, because a newly registered user belongs to no project and cannot report bugs yet. The seed never deletes data, and it skips samples that already exist. Do not run it on a public server, because the demo accounts include an admin.
 
 Start the API and the client in two terminals:
 
@@ -60,7 +89,7 @@ cd client
 npm run dev
 ```
 
-Then open http://localhost:5173.
+Then open http://localhost:5173 and log in as `admin@example.com` with your `SEED_PASSWORD`.
 
 ## Accounts and roles
 
@@ -94,6 +123,8 @@ Every new bug belongs to a project and gets a key such as `SHOP-1`. Numbers coun
 - A project's key cannot change, and a bug cannot move to another project, so issue keys stay valid.
 - Bugs can be assigned to admins and to developers who are members of the project.
 - Removing a member also removes their access to the project's bugs. They cannot be removed while they have unfinished bugs in it.
+- In the same way, an admin cannot deactivate someone or make them a reporter while they have unfinished bugs, or make an admin a developer while they have unfinished bugs outside their projects.
+- An unfinished bug cannot be edited or reopened while it is assigned to someone who can no longer work on it. It can still be closed and commented on.
 - Archiving keeps a project and its bugs, and only stops new bugs. It can be undone.
 
 Bugs saved before projects existed keep working without one. An admin can choose a project for them on the edit page, once. Running the seed again moves older sample bugs into the demo projects.
@@ -113,8 +144,11 @@ The tests use an in-memory MongoDB, so they never touch your data. The first run
 
 ```sh
 cd client
+npm test
 npm run build
 ```
+
+The client tests use Node's built-in test runner and cover small helpers, such as the page checks of the bug list.
 
 ## Deploy to Render
 
@@ -193,7 +227,7 @@ Errors always look like this, with `errors` empty when no single field is at fau
 { "message": "Some fields are invalid", "errors": { "title": "Title is required" } }
 ```
 
-Status codes: 400 for invalid data or a bad ID, 401 when not logged in, 403 when not allowed, 404 when something is not found or not visible to the user, 409 for an email or project key that is already used, or a member who still has unfinished bugs, 413 for a request body over 100 KB, 429 after too many login attempts, and 500 for server errors.
+Status codes: 400 for invalid data or a bad ID, 401 when not logged in, 403 when not allowed, 404 when something is not found or not visible to the user, 409 for an email or project key that is already used, or for removing, deactivating or demoting someone whose unfinished bugs must be reassigned first, 413 for a request body over 100 KB, 429 after too many login attempts, and 500 for server errors.
 
 ## Project structure
 
@@ -233,4 +267,45 @@ client/src/
 - Comments cannot be edited. They are stored inside the bug, which MongoDB limits to 16 MB.
 - There are no attachments, notifications or change history.
 - Form fields are validated by the API on submit, not while typing.
-- The client has no automated tests.
+- The client only has tests for small helpers, not for its pages and components.
+- Bugs saved earlier with more than 5000 characters in "Steps to reproduce" must be shortened before they can be edited or change status. Comments still work.
+
+## AI development experience
+
+I used more than one AI tool:
+
+- **ChatGPT:** the project plan.
+- **Claude:** most of the first working version, including login and the dashboard, and help with this README.
+- **Code0 (CodeZero) in VS Code:** adding features, fixing a validation gap, testing and debugging, as described below. Code0 was connected to Claude as its AI provider.
+
+### Tasks done with Code0
+
+**1. Serve the React build from Express**
+
+- How Code0 helped: changed `server/src/app.js` so that one server can run the API and the built client in production, while unknown `/api` routes still return a JSON 404. It also added a test and deployment steps.
+- What I verified: I read the change in `server/src/app.js`.
+- Outcome: merged. It has not been tried on Render itself.
+
+**2. Limit the length of "Steps to reproduce"**
+
+- How Code0 helped: added a 5000 character limit to the Bug model and a test for both sides of the limit. It also warned that older, longer bugs could no longer be saved.
+- What I verified: I checked the test result: all 83 tests passed, including the new one for 5000 and 5001 characters.
+- Outcome: longer text is now rejected with a clear message.
+
+**3. Add the "Assigned to me" filter**
+
+- How Code0 helped: added the filter to `GET /api/bugs`, the checkbox, the API documentation and 4 tests, including one for the permission rules.
+- What I verified: I logged in as the demo developer and turned the filter on. All 4 bugs in the list were assigned to that user.
+- Outcome: merged into `main`, with 87 tests.
+
+**4. Investigate a test run that hung**
+
+- How Code0 helped: one test run did not finish after about 4 minutes, so I stopped it. Code0 ran the tests again with open handle detection and checked for leftover processes.
+- What I verified: the repeated run finished in 17 seconds with all 87 tests passing.
+- Outcome: the hang did not happen again and its cause was not confirmed. Possible causes are OneDrive syncing the project folder, or several in-memory databases starting at once.
+
+**5. Fix bugs stuck with unavailable assignees, and empty list pages**
+
+- How Code0 helped: fixed two problems. An unfinished bug could stay assigned to someone who could no longer work on it, so the API now refuses to deactivate or demote people who still have unfinished bugs, and checks the assignee when a bug is edited or reopened. Opening a page after the end of the bug list now shows a link back to page 1. It also added tests for both.
+- What I verified: I opened `/bugs?page=9` and the "Go to page 1" link worked. As the demo admin, I tried to deactivate Daniel, and it was refused because of his unfinished bugs.
+- Outcome: both problems are fixed, with 100 server tests and 7 client tests passing.
