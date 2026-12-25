@@ -229,6 +229,24 @@ Errors always look like this, with `errors` empty when no single field is at fau
 
 Status codes: 400 for invalid data or a bad ID, 401 when not logged in, 403 when not allowed, 404 when something is not found or not visible to the user, 409 for an email or project key that is already used, or for removing, deactivating or demoting someone whose unfinished bugs must be reassigned first, 413 for a request body over 100 KB, 429 after too many login attempts, and 500 for server errors.
 
+## Architecture
+
+The app has three parts: a React client, an Express REST API and a MongoDB database. The client never talks to the database directly.
+
+```
+Browser (React)  -- /api, JSON + login cookie -->  Express API  -- Mongoose -->  MongoDB
+```
+
+A request, such as changing a bug's status, goes through these steps:
+
+1. A React component calls a function in `client/src/api/`, which sends the request with Axios. The browser adds the login cookie.
+2. The API checks the cookie and loads the user from the database, so role changes and deactivation apply at once.
+3. The route passes the request to a controller. Role checks run in the route or the controller, and queries only find bugs and projects the user may see.
+4. The Mongoose model validates the data and saves it to MongoDB. Accounts and projects are also checked with Zod before they reach the controller.
+5. The API answers with JSON. All errors go through one error handler, so the client can show them in the same way everywhere.
+
+In development, Vite serves the client on port 5173 and passes `/api` requests to Express on port 5000. In production, Express serves both the built client and the API.
+
 ## Project structure
 
 ```
