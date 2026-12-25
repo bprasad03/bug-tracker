@@ -6,7 +6,8 @@ import { withReferences } from '../utils/withReferences.js';
 export async function addComment(req, res) {
   const bug = await findBugOrFail(req.params.id, req.user);
   bug.comments.push({ author: req.user._id, text: req.body?.text });
-  await bug.save();
+  // Only the comments are checked, so a bug's assignee never blocks discussing it.
+  await bug.save({ validateModifiedOnly: true });
   res.status(201).json(await withReferences(bug));
 }
 
@@ -18,6 +19,6 @@ export async function deleteComment(req, res) {
     throw new HttpError(403, 'You can only delete your own comments');
   }
   comment.deleteOne();
-  await bug.save();
+  await bug.save({ validateModifiedOnly: true });
   res.json(await withReferences(bug));
 }

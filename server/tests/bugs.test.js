@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { Bug } from '../src/models/Bug.js';
 import { Project } from '../src/models/Project.js';
+import { User } from '../src/models/User.js';
 import { unknownId, useTestDatabase } from './testDatabase.js';
 import { bugBy, loginAs, testProjectId } from './testUsers.js';
 
@@ -203,6 +204,87 @@ describe('GET /api/bugs', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.errors).toHaveProperty(field);
+  });
+});
+
+describe('an unfinished bug never stays with someone who cannot work on it', () => {
+  const assigneeError = { assignee: 'Assignee must be an admin or a developer in the project' };
+  let developer;
+
+  beforeEach(async () => {
+    ({ user: developer } = await loginAs('developer'));
+  });
+
+  const leaveTestProject = () =>
+    Project.updateOne({ _id: testProjectId }, { $pull: { members: developer._id } });
+
+  test.each([
+    ['PATCH /status', (id) => api.patch(`/api/bugs/${id}/status`).send({ status: 'open' })],
+    ['PUT', (id) => api.put(`/api/bugs/${id}`).send({ status: 'open' })],
+  ])('rejects reopening a bug whose assignee left the project (%s)', async (name, reopen) => {
+    const bug = await Bug.create(bugBy(admin, { assignee: developer._id, status: 'resolved' }));
+    await leaveTestProject();
+
+    const response = await reopen(bug.id);
+
+    expect(response.status).toBe(400);
+    expect(response.body.errors).toEqual(assigneeError);
+    expect((await Bug.findById(bug.id)).status).toBe('resolved');
+  });
+
+  test('rejects editing an open bug whose assignee was deactivated', async () => {
+    const bug = await Bug.create(bugBy(admin, { assignee: developer._id }));
+    await User.updateOne({ _id: developer._id }, { isActive: false });
+
+    const response = await api.put(`/api/bugs/${bug.id}`).send({ title: 'A new title' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.errors).toEqual(assigneeError);
+  });
+
+  test('rejects giving a bug a project its assignee is not in', async () => {
+    const otherProject = await Project.create({ name: 'Other', key: 'OTHER', owner: admin._id });
+    // Bugs saved before projects existed have none, which the model no longer allows for new bugs.
+    const { insertedId } = await Bug.collection.insertOne({
+      title: 'Old bug',
+      description: 'Saved before projects existed.',
+      status: 'open',
+      priority: 'medium',
+      reporter: admin._id,
+      assignee: developer._id,
+      comments: [],
+    });
+
+    const response = await api.put(`/api/bugs/${insertedId}`).send({ project: otherProject.id });
+
+    expect(response.status).toBe(400);
+    expect(response.body.errors).toEqual(assigneeError);
+    expect((await Bug.findById(insertedId)).project).toBeUndefined();
+  });
+
+  test('still allows closing such a bug and commenting on it', async () => {
+    const resolved = await Bug.create(bugBy(admin, { assignee: developer._id, status: 'resolved' }));
+    const open = await Bug.create(bugBy(admin, { title: 'Open bug', assignee: developer._id }));
+    await leaveTestProject();
+
+    const closed = await api.patch(`/api/bugs/${resolved.id}/status`).send({ status: 'closed' });
+    const comment = await api.post(`/api/bugs/${open.id}/comments`).send({ text: 'Who has this?' });
+
+    expect({ status: closed.status, body: closed.body }).toMatchObject({
+      status: 200,
+      body: { status: 'closed' },
+    });
+    expect({ status: comment.status, body: comment.body }).toMatchObject({ status: 201 });
+  });
+
+  test('allows reopening once the bug is reassigned', async () => {
+    const bug = await Bug.create(bugBy(admin, { assignee: developer._id, status: 'resolved' }));
+    await leaveTestProject();
+
+    const response = await api.put(`/api/bugs/${bug.id}`).send({ status: 'open', assignee: admin.id });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ status: 'open', assignee: { _id: admin.id } });
   });
 });
 

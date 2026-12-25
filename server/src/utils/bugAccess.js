@@ -1,5 +1,15 @@
+import { Bug, FINISHED_STATUSES } from '../models/Bug.js';
 import { Project } from '../models/Project.js';
 import { visibleProjects } from './projectAccess.js';
+
+/** Counts the bugs assigned to a user that are not resolved or closed yet. */
+export function unfinishedAssignedCount(userId, extraFilter = {}) {
+  return Bug.countDocuments({
+    ...extraFilter,
+    assignee: userId,
+    status: { $nin: FINISHED_STATUSES },
+  });
+}
 
 /**
  * Builds the filter for the bugs a user may see. Admins see every bug. Everyone else sees

@@ -1,6 +1,6 @@
-import { Bug, FINISHED_STATUSES } from '../models/Bug.js';
 import { Project } from '../models/Project.js';
 import { User } from '../models/User.js';
+import { unfinishedAssignedCount } from '../utils/bugAccess.js';
 import { HttpError } from '../utils/HttpError.js';
 import { findProjectOrFail, visibleProjects } from '../utils/projectAccess.js';
 
@@ -59,11 +59,7 @@ export async function removeMember(req, res) {
   const project = await findProjectOrFail(id, req.user);
 
   // Members lose access to the project's bugs, so unfinished work would be stuck with them.
-  const unfinishedCount = await Bug.countDocuments({
-    project: id,
-    assignee: userId,
-    status: { $nin: FINISHED_STATUSES },
-  });
+  const unfinishedCount = await unfinishedAssignedCount(userId, { project: id });
   if (unfinishedCount > 0) {
     throw new HttpError(409, `Reassign this person's unfinished bugs first (${unfinishedCount})`);
   }

@@ -25,7 +25,10 @@ export function StatusForm({ bug, onChange }) {
       <button type="submit" className="button" disabled={isSubmitting || status === bug.status}>
         {isSubmitting ? 'Updating…' : 'Update status'}
       </button>
-      <ActionError error={error} />
+      {/* The status cannot be changed while the bug is assigned to someone who cannot work on it. */}
+      <ActionError
+        error={error?.errors.assignee ? { message: error.errors.assignee } : error}
+      />
     </form>
   );
 }

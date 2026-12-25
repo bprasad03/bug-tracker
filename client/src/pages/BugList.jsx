@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getBugs } from '../api/bugs.js';
 import { getProjects } from '../api/projects.js';
 import { BugFilters } from '../components/BugFilters.jsx';
@@ -7,6 +7,7 @@ import { BugTable } from '../components/BugTable.jsx';
 import { EmptyState, LoadError, Loading } from '../components/Feedback.jsx';
 import { Pagination } from '../components/Pagination.jsx';
 import { useFetch } from '../hooks/useFetch.js';
+import { firstPageSearch, isPastLastPage } from '../utils/pagination.js';
 
 /** Filters and page live in the URL, so views can be shared and the back button works. */
 export function BugList() {
@@ -42,6 +43,13 @@ export function BugList() {
           </p>
           {data.bugs.length > 0 ? (
             <BugTable bugs={data.bugs} />
+          ) : isPastLastPage(data) ? (
+            // Pagination is hidden when there is only one page, so this is the way back.
+            <EmptyState title="This page is past the end of the list">
+              <p>
+                <Link to={{ search: firstPageSearch(searchParams) }}>Go to page 1</Link>
+              </p>
+            </EmptyState>
           ) : (
             <EmptyState title="Nothing to show here">
               <p>Try a different search, fewer filters or an earlier page.</p>

@@ -77,9 +77,14 @@ const bugSchema = new mongoose.Schema(
       ...userReference,
       default: null,
       validate: {
-        // Runs only when the assignee changes, so later role changes do not block other edits.
+        // Mongoose validates loaded fields too, so this runs on every save except comment saves,
+        // which use validateModifiedOnly. An unfinished bug therefore cannot be reopened, edited
+        // or given a project while it is assigned to someone who can no longer work on it.
+        // Finished bugs skip the check, so they can still be closed and edited.
         validator(id) {
-          return id === null || canBeAssigned(id, this.project);
+          return (
+            id === null || FINISHED_STATUSES.includes(this.status) || canBeAssigned(id, this.project)
+          );
         },
         message: 'Assignee must be an admin or a developer in the project',
       },
